@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from typing import TYPE_CHECKING
+from unittest import mock
 
 from django.contrib.auth.models import Group, User
 from django.db.models import (CharField, Count, Exists, F, OuterRef, Q,
@@ -1428,6 +1429,21 @@ class CompareQueriesTests(TestCase):
                     'raw_expected_value': Q(username='test'),
                 },
             ])
+
+    def test_with_where_any(self) -> None:
+        """Testing compare_queries with where=mock.ANY"""
+        queries: ExpectedQueries = [
+            {
+                'model': User,
+                'where': mock.ANY,
+            },
+        ]
+
+        with compare_queries(queries) as ctx:
+            list(User.objects.filter(is_active=True))
+
+        self.assertFalse(ctx['has_mismatches'])
+        self.assertEqual(ctx['query_mismatches'], [])
 
     def test_with_note(self) -> None:
         """Testing compare_queries with mismatch and note"""
