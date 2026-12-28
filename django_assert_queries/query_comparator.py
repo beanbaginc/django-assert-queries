@@ -977,18 +977,28 @@ def _check_query(
     # Q.__eq__ converts values via make_hashable(), which turns sets
     # into frozensets/tuples without a stable ordering. This can cause
     # unpredictable test failures with inscrutable errors.
+    #
+    # An expected value that is not a Node (such as unittest.mock.ANY) is
+    # compared with ==, so it can match any executed Q.
+    expected_where = expected_query_info.get('where', Q())
+
+    if isinstance(expected_where, Node):
+        expected_where = _normalize_q(expected_where,
+                                      deleted_objects=deleted_objects,
+                                      normalize_subqueries=False)
+        where_match_func = Node.__eq__
+    else:
+        where_match_func = operator.eq
+
     _check_expectation(
         'where',
         mismatched_attrs=mismatched_attrs,
-        expected_value=_normalize_q(
-            expected_query_info.get('where', Q()),
-            deleted_objects=deleted_objects,
-            normalize_subqueries=False),
+        expected_value=expected_where,
         executed_value=_normalize_q(
             catch_ctx.queries_to_qs.get(executed_query, Q()),
             deleted_objects=deleted_objects,
             normalize_subqueries=check_subqueries),
-        match_func=Node.__eq__,
+        match_func=where_match_func,
         format_expected_value_func=(
             lambda q: _format_node(q, catch_ctx=catch_ctx)),
         format_executed_value_func=(
